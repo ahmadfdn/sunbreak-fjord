@@ -227,7 +227,18 @@ export function createUiController(handlers) {
       for (const entry of [...state.dayLog].reverse()) {
         const tr = document.createElement('tr');
         const tdName = document.createElement('td');
-        tdName.textContent = entry.trophy ? `${entry.name} ★` : entry.name;
+        const spCell = document.createElement('div');
+        spCell.className = 'ledger-species-cell';
+        const thumb = document.createElement('canvas');
+        thumb.className = 'ledger-mini-canvas';
+        thumb.width = 88;
+        thumb.height = 48;
+        renderSpeciesPortrait(thumb, getSpeciesById(entry.speciesId));
+        const spLabel = document.createElement('span');
+        spLabel.textContent = entry.trophy ? `${entry.name} ★` : entry.name;
+        spCell.append(thumb, spLabel);
+        tdName.appendChild(spCell);
+
         const tdSpot = document.createElement('td');
         tdSpot.textContent = entry.spotName;
         const tdWeight = document.createElement('td');
@@ -274,9 +285,25 @@ export function createUiController(handlers) {
       for (const item of list) {
         const owned = ownedArr.includes(item.id);
         const active = eqId === item.id;
+        const bars =
+          cat === 'rod'
+            ? [
+                { label: 'Cast', pct: Math.round(((item.castRangeMult - 0.8) / 0.7) * 100) },
+                { label: 'Tension', pct: Math.round(((100 + item.tensionCapBonus) / 145) * 100) },
+              ]
+            : cat === 'reel'
+              ? [
+                  { label: 'Reel', pct: Math.round((item.reelPower / 1.6) * 100) },
+                  { label: 'Cool', pct: Math.round((item.coolRateMult / 1.55) * 100) },
+                ]
+              : [
+                  { label: 'Depth', pct: Math.round((item.sinkRate / 0.6) * 100) },
+                  { label: 'Rarity', pct: Math.round((item.rarityMult / 1.65) * 100) },
+                ];
         const row = buildShopRow({
           title: item.name,
           desc: item.description,
+          bars,
           active,
           btnLabel: active ? 'Equipped' : owned ? 'Equip' : `Buy ${item.cost}g`,
           disabled: active || (!owned && state.purseGold < item.cost),
@@ -287,7 +314,7 @@ export function createUiController(handlers) {
     }
   }
 
-  function buildShopRow({ title, desc, active, btnLabel, disabled, onClick }) {
+  function buildShopRow({ title, desc, bars, active, btnLabel, disabled, onClick }) {
     const wrap = document.createElement('div');
     wrap.className = `shop-item${active ? ' is-active' : ''}`;
     const info = document.createElement('div');
@@ -298,6 +325,26 @@ export function createUiController(handlers) {
     p.className = 'shop-item-desc';
     p.textContent = desc;
     info.append(h, p);
+
+    if (bars && bars.length > 0) {
+      const barsRow = document.createElement('div');
+      barsRow.className = 'shop-bars';
+      for (const b of bars) {
+        const item = document.createElement('span');
+        item.className = 'shop-bar';
+        const lbl = document.createElement('span');
+        lbl.textContent = b.label;
+        const track = document.createElement('span');
+        track.className = 'shop-bar-track';
+        const fill = document.createElement('span');
+        fill.className = 'shop-bar-fill';
+        fill.style.width = `${Math.max(12, Math.min(100, b.pct))}%`;
+        track.appendChild(fill);
+        item.append(lbl, track);
+        barsRow.appendChild(item);
+      }
+      info.appendChild(barsRow);
+    }
 
     const btn = document.createElement('button');
     btn.type = 'button';

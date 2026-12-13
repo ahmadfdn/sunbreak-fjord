@@ -1,9 +1,10 @@
 // Deterministic screenshot & stress-test staging using real game state, physics, and renderers.
 
-import { getWaterlineBaseY, getPierEdgeX, emitParticles, emitRipple, sampleWaveY } from './physics.js';
+import { getWaterlineBaseY, getPierEdgeX, getRodHandlePos, emitParticles, emitRipple, sampleWaveY } from './physics.js';
 import { getSpeciesById } from './species.js';
 import { buyTackleItem, recordCatch, sellUnsoldHaul, unlockOrTravelSpot } from './state.js';
 import { getWeatherById } from './config.js';
+import { getEffectiveTackleStats } from './tackle.js';
 
 function seedSplashArc(world, cx, surfY, count) {
   for (let i = 0; i < count; i++) {
@@ -73,10 +74,18 @@ export function applyShotStage(shotName, world, state, ui, viewW, viewH) {
       breachStartY: fishY,
       breachCountered: false,
     };
-    const entryX = Math.round(pierX + (fishX - pierX) * 0.42);
+    const stats = getEffectiveTackleStats(state);
+    const handle = getRodHandlePos(viewW, viewH);
+    const rodLen = 108 + stats.rod.castRangeMult * 12;
+    const tipX = handle.x + rodLen * (0.86 - world.rodBend * 0.18);
+    const tipY = handle.y - rodLen * (0.56 - world.rodBend * 0.85);
+    const endX = fishX + Math.cos(Math.PI - 0.18) * 33 * 1.72;
+    const endY = fishY + Math.sin(Math.PI - 0.18) * 33 * 1.72;
+    const tCut = Math.max(0.05, Math.min(0.95, (waterY - tipY) / Math.max(1, endY - tipY)));
+    const entryX = Math.round(tipX + (endX - tipX) * tCut);
     const surfY = sampleWaveY(entryX, world.clock, weather, viewH);
-    seedSplashArc(world, entryX, surfY, 16);
-    emitRipple(world, entryX, surfY, 56, 'rgba(255, 244, 195, 0.85)');
+    seedSplashArc(world, entryX, surfY, 20);
+    emitRipple(world, entryX, surfY, 64, 'rgba(255, 244, 195, 0.88)');
     for (let w = 1; w <= 8; w++) {
       world.particles.push({
         type: 'wake',

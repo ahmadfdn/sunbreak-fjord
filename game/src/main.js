@@ -3,12 +3,12 @@
 import { createAudioEngine } from './audio.js';
 import { getWaterlineBaseY, attemptHookset, beginCharge, createWorldSim, populateAmbientShoal, releaseCast, stepWorldPhysics } from './physics.js';
 import { drawDiegeticIndicators, drawRodAndLine } from './render-fish.js';
-import { renderParticlesAndCallouts, renderWorldScene } from './render-world.js';
+import { renderSkyScene } from './render-sky.js';
+import { renderParticlesAndCallouts, renderWaterScene } from './render-water.js';
 import { applyShotStage } from './shots.js';
 import { buyTackleItem, createInitialState, sellUnsoldHaul, startNextDay, unlockOrTravelSpot } from './state.js';
 import { LURES } from './tackle.js';
 import { createUiController } from './ui.js';
-import { getWeatherById } from './config.js';
 
 const canvas = document.getElementById('fjord-canvas');
 const ctx = canvas.getContext('2d');
@@ -213,10 +213,10 @@ if (shotName) {
   applyShotStage(shotName, world, state, ui, viewW, viewH);
   populateAmbientShoal(world, state.spotId, viewW, viewH);
   renderAllHud();
-  const weather = getWeatherById(state.weatherId);
-  renderWorldScene(ctx, world, state, viewW, viewH);
+  const skyBuf = renderSkyScene(ctx, world, state, viewW, viewH);
+  renderWaterScene(ctx, skyBuf, world, state, viewW, viewH);
   drawRodAndLine(ctx, world, state, viewW, viewH);
-  renderParticlesAndCallouts(ctx, world, weather, viewH);
+  renderParticlesAndCallouts(ctx, world);
   drawDiegeticIndicators(ctx, world, state, viewW, viewH);
   window.__SUNBREAK_READY = true;
 } else {
@@ -239,10 +239,10 @@ if (shotName) {
       }
     }
 
-    const weather = getWeatherById(state.weatherId);
-    renderWorldScene(ctx, world, state, viewW, viewH);
+    const skyBuf = renderSkyScene(ctx, world, state, viewW, viewH);
+    renderWaterScene(ctx, skyBuf, world, state, viewW, viewH);
     drawRodAndLine(ctx, world, state, viewW, viewH);
-    renderParticlesAndCallouts(ctx, world, weather, viewH);
+    renderParticlesAndCallouts(ctx, world);
     drawDiegeticIndicators(ctx, world, state, viewW, viewH);
     requestAnimationFrame(frame);
   };

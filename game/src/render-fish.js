@@ -1,4 +1,4 @@
-// Articulated procedural fish painter, flexing fishing rod & tension line, lures, and diegetic fight HUD.
+// Illustrated articulated fish painter, flexing fishing rod & tension VFX, lures, and maritime brass fight HUD.
 
 import { getWeatherById } from './config.js';
 import { getRodHandlePos, getWaterlineBaseY, sampleWaveY } from './physics.js';
@@ -29,23 +29,23 @@ export function drawArticulatedFish(ctx, species, opts) {
   ctx.globalAlpha = alpha;
 
   if (highlight) {
-    ctx.shadowColor = 'rgba(255, 232, 146, 0.55)';
-    ctx.shadowBlur = 14;
+    ctx.shadowColor = 'rgba(255, 232, 140, 0.72)';
+    ctx.shadowBlur = 18;
   }
 
-  // Caudal tail fin
+  // Caudal tail fin + delicate fin rays
+  const tailBaseX = -len * 0.48;
+  const tailTipX = -len * 0.74;
   ctx.fillStyle = p.fin;
   ctx.beginPath();
-  const tailBaseX = -len * 0.48;
-  const tailTipX = -len * 0.72;
   if (species.tailShape === 'forked') {
     ctx.moveTo(tailBaseX, tailSway * 0.45);
-    ctx.lineTo(tailTipX, -halfH * 0.95 + tailSway);
-    ctx.lineTo(tailTipX + len * 0.1, tailSway * 0.75);
-    ctx.lineTo(tailTipX, halfH * 0.95 + tailSway);
+    ctx.lineTo(tailTipX, -halfH * 0.98 + tailSway);
+    ctx.lineTo(tailTipX + len * 0.11, tailSway * 0.75);
+    ctx.lineTo(tailTipX, halfH * 0.98 + tailSway);
   } else if (species.tailShape === 'shark') {
     ctx.moveTo(tailBaseX, tailSway * 0.45);
-    ctx.lineTo(tailTipX - len * 0.08, -halfH * 1.18 + tailSway);
+    ctx.lineTo(tailTipX - len * 0.08, -halfH * 1.2 + tailSway);
     ctx.lineTo(tailTipX + len * 0.08, tailSway * 0.6);
     ctx.lineTo(tailTipX + len * 0.04, halfH * 0.75 + tailSway);
   } else if (species.tailShape === 'ribbon') {
@@ -54,25 +54,35 @@ export function drawArticulatedFish(ctx, species, opts) {
     ctx.quadraticCurveTo(tailTipX - len * 0.16, halfH * 0.5 + tailSway, tailBaseX, tailSway * 0.45);
   } else {
     ctx.moveTo(tailBaseX, tailSway * 0.45);
-    ctx.quadraticCurveTo(tailTipX - len * 0.04, -halfH * 0.95 + tailSway, tailTipX, tailSway);
-    ctx.quadraticCurveTo(tailTipX - len * 0.04, halfH * 0.95 + tailSway, tailBaseX, tailSway * 0.45);
+    ctx.quadraticCurveTo(tailTipX - len * 0.04, -halfH * 0.98 + tailSway, tailTipX, tailSway);
+    ctx.quadraticCurveTo(tailTipX - len * 0.04, halfH * 0.98 + tailSway, tailBaseX, tailSway * 0.45);
   }
   ctx.closePath();
   ctx.fill();
+
+  // Fin-ray striations on tail
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = Math.max(0.9, 1.0 * scale);
+  for (let r = -2; r <= 2; r++) {
+    ctx.beginPath();
+    ctx.moveTo(tailBaseX, tailSway * 0.45);
+    ctx.lineTo(tailTipX + len * 0.05, r * halfH * 0.34 + tailSway * 0.85);
+    ctx.stroke();
+  }
 
   // Dorsal fin
   ctx.fillStyle = p.fin;
   ctx.beginPath();
   if (species.bodyShape === 'sail') {
     ctx.moveTo(len * 0.14, -halfH * 0.8);
-    ctx.quadraticCurveTo(0, -halfH * 2.1 + sway * 0.3, -len * 0.28, -halfH * 0.6 + sway * 0.5);
+    ctx.quadraticCurveTo(0, -halfH * 2.15 + sway * 0.3, -len * 0.28, -halfH * 0.6 + sway * 0.5);
   } else if (species.bodyShape === 'long') {
     ctx.moveTo(len * 0.25, -halfH * 0.85);
-    ctx.lineTo(-len * 0.42, -halfH * 1.3 + sway * 0.5);
+    ctx.lineTo(-len * 0.42, -halfH * 1.32 + sway * 0.5);
     ctx.lineTo(-len * 0.46, -halfH * 0.5 + sway * 0.4);
   } else {
     ctx.moveTo(len * 0.12, -halfH * 0.82);
-    ctx.quadraticCurveTo(-len * 0.02, -halfH * 1.65 + sway * 0.25, -len * 0.18, -halfH * 0.75 + sway * 0.4);
+    ctx.quadraticCurveTo(-len * 0.02, -halfH * 1.7 + sway * 0.25, -len * 0.18, -halfH * 0.75 + sway * 0.4);
   }
   ctx.closePath();
   ctx.fill();
@@ -88,7 +98,7 @@ export function drawArticulatedFish(ctx, species, opts) {
   // Main articulated body gradient
   const bodyGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
   bodyGrad.addColorStop(0, p.back);
-  bodyGrad.addColorStop(0.52, p.flank);
+  bodyGrad.addColorStop(0.5, p.flank);
   bodyGrad.addColorStop(1, p.belly);
   ctx.fillStyle = bodyGrad;
 
@@ -100,10 +110,23 @@ export function drawArticulatedFish(ctx, species, opts) {
   ctx.closePath();
   ctx.fill();
 
+  // Subtle crescent scale shimmer & lateral line on larger/hero fish
+  if (scale >= 0.75) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = Math.max(0.8, 0.95 * scale);
+    for (let sx = -2; sx <= 2; sx++) {
+      for (let sy = -1; sy <= 1; sy++) {
+        ctx.beginPath();
+        ctx.arc(len * (0.04 + sx * 0.09), sy * halfH * 0.3 + sway * 0.18, 3.8 * scale, -0.85, 0.85);
+        ctx.stroke();
+      }
+    }
+  }
+
   // Species surface markings & sunlit dorsal rim highlight
   drawSpeciesPattern(ctx, species, len, halfH, sway, scale);
-  ctx.strokeStyle = 'rgba(255, 252, 232, 0.36)';
-  ctx.lineWidth = Math.max(1.1, 1.4 * scale);
+  ctx.strokeStyle = 'rgba(255, 252, 232, 0.42)';
+  ctx.lineWidth = Math.max(1.1, 1.5 * scale);
   ctx.beginPath();
   ctx.moveTo(len * 0.38, -halfH * 0.56);
   ctx.quadraticCurveTo(len * 0.04, -halfH * 0.94 + sway * 0.2, -len * 0.34, -halfH * 0.42 + tailSway * 0.3);
@@ -111,35 +134,35 @@ export function drawArticulatedFish(ctx, species, opts) {
 
   // Pectoral fin
   ctx.fillStyle = p.fin;
-  ctx.globalAlpha = alpha * 0.88;
+  ctx.globalAlpha = alpha * 0.9;
   ctx.beginPath();
   ctx.moveTo(len * 0.18, halfH * 0.24);
-  ctx.quadraticCurveTo(len * 0.02, halfH * 0.95 + sway * 0.2, -len * 0.06, halfH * 0.52);
+  ctx.quadraticCurveTo(len * 0.02, halfH * 0.98 + sway * 0.2, -len * 0.06, halfH * 0.52);
   ctx.closePath();
   ctx.fill();
 
-  // Gill crescent & crisp eye
+  // Gill crescent & crisp ringed eye
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = 'rgba(12, 34, 48, 0.45)';
-  ctx.lineWidth = Math.max(1.2, 1.5 * scale);
+  ctx.strokeStyle = 'rgba(12, 34, 48, 0.5)';
+  ctx.lineWidth = Math.max(1.2, 1.6 * scale);
   ctx.beginPath();
   ctx.arc(len * 0.23, 0, halfH * 0.55, -0.75, 0.75);
   ctx.stroke();
 
   const eyeX = len * 0.35;
   const eyeY = -halfH * 0.22;
-  const eyeR = Math.max(2.1, 3.2 * scale);
+  const eyeR = Math.max(2.2, 3.3 * scale);
   ctx.fillStyle = '#fff9eb';
   ctx.beginPath();
   ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#0f1f2b';
   ctx.beginPath();
-  ctx.arc(eyeX + eyeR * 0.18, eyeY, eyeR * 0.58, 0, Math.PI * 2);
+  ctx.arc(eyeX + eyeR * 0.16, eyeY, eyeR * 0.58, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(eyeX - eyeR * 0.2, eyeY - eyeR * 0.24, eyeR * 0.26, 0, Math.PI * 2);
+  ctx.arc(eyeX - eyeR * 0.22, eyeY - eyeR * 0.24, eyeR * 0.26, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -159,7 +182,7 @@ function drawSpeciesPattern(ctx, species, len, halfH, sway, scale) {
     }
   } else if (p.pattern === 'stripes' || p.pattern === 'bars') {
     ctx.strokeStyle = p.accent;
-    ctx.globalAlpha *= 0.48;
+    ctx.globalAlpha *= 0.52;
     ctx.lineWidth = 2.1 * scale;
     for (let i = 0; i < 4; i++) {
       const bx = len * (0.14 - i * 0.13);
@@ -170,8 +193,8 @@ function drawSpeciesPattern(ctx, species, len, halfH, sway, scale) {
     }
   } else if (p.pattern === 'gilded') {
     ctx.strokeStyle = p.accent;
-    ctx.globalAlpha *= 0.7;
-    ctx.lineWidth = 2.0 * scale;
+    ctx.globalAlpha *= 0.78;
+    ctx.lineWidth = 2.1 * scale;
     ctx.beginPath();
     ctx.moveTo(len * 0.22, -halfH * 0.18);
     ctx.quadraticCurveTo(-len * 0.08, -halfH * 0.26 + sway * 0.3, -len * 0.38, sway * 0.4);
@@ -227,51 +250,58 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
   const stats = getEffectiveTackleStats(state);
   const handle = getRodHandlePos(viewW, viewH);
   const bend = world.rodBend;
-  const rodLen = 104 + stats.rod.castRangeMult * 12;
+  const rodLen = 108 + stats.rod.castRangeMult * 12;
 
   const tipX = handle.x + rodLen * (0.86 - bend * 0.18);
   const tipY = handle.y - rodLen * (0.56 - bend * 0.85);
   const ctrlX = handle.x + rodLen * 0.52;
   const ctrlY = handle.y - rodLen * (0.52 - bend * 0.2);
 
-  // Rod blank
+  // Cork grip + flexing rod blank
   ctx.save();
-  ctx.strokeStyle = stats.rod.color;
-  ctx.lineWidth = 4.6;
+  ctx.strokeStyle = '#c49663';
+  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(handle.x - 10, handle.y + 5);
+  ctx.lineTo(handle.x + 12, handle.y - 6);
+  ctx.stroke();
+
+  ctx.strokeStyle = stats.rod.color;
+  ctx.lineWidth = 4.8;
   ctx.beginPath();
   ctx.moveTo(handle.x, handle.y);
   ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
   ctx.stroke();
 
-  // Accent tip wrap + guide rings along blank
   ctx.strokeStyle = stats.rod.tipColor;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
   ctx.moveTo(tipX - 10, tipY + (bend > 0.3 ? 3 : -2));
   ctx.lineTo(tipX, tipY);
   ctx.stroke();
-  ctx.fillStyle = '#eaeef2';
+
+  // Metallic guide rings
+  ctx.fillStyle = '#f0e3c2';
   for (const gt of [0.35, 0.6, 0.82]) {
     const mt = 1 - gt;
     const gx = mt * mt * handle.x + 2 * mt * gt * ctrlX + gt * gt * tipX;
     const gy = mt * mt * handle.y + 2 * mt * gt * ctrlY + gt * gt * tipY;
     ctx.beginPath();
-    ctx.arc(gx, gy + 2, 1.8, 0, Math.PI * 2);
+    ctx.arc(gx, gy + 2, 2.0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Brass reel wheel
   ctx.fillStyle = '#d4a34a';
   ctx.beginPath();
-  ctx.arc(handle.x + 12, handle.y - 3, 6.2, 0, Math.PI * 2);
+  ctx.arc(handle.x + 12, handle.y - 3, 6.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#473018';
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.restore();
 
-  // Determine line endpoint (lure / bobber / hooked fish)
   const phase = state.phase;
   let endX = tipX + 8;
   let endY = tipY + 26;
@@ -279,31 +309,47 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
 
   if (isFighting) {
     const fg = world.fight;
-    const mouthDist = fg.species.trophy ? 38 : 28;
-    const mouthShift = Math.cos(fg.fishAngle) * mouthDist;
-    const mouthShiftY = Math.sin(fg.fishAngle) * mouthDist;
-    endX = fg.fishX + mouthShift;
-    endY = fg.fishY + mouthShiftY;
+    const heroScale = fg.species.trophy ? 1.72 : 1.28;
+    const mouthDist = (fg.species.bodyShape === 'long' ? 42 : 33) * heroScale;
+    endX = fg.fishX + Math.cos(fg.fishAngle) * mouthDist;
+    endY = fg.fishY + Math.sin(fg.fishAngle) * mouthDist;
   } else if (phase === 'casting' || phase === 'sinking' || phase === 'nibble' || phase === 'strike') {
     endX = world.bobber.x;
     endY = world.bobber.y;
   }
 
-  // Draw fishing line
+  // Fishing line + taut tension shimmer + waterline slice spray
   ctx.save();
   if (isFighting) {
     const ratio = Math.min(1, world.fight.tension / world.fight.maxTension);
     ctx.strokeStyle = ratio > 0.78 ? '#ff775c' : ratio > 0.52 ? '#ffd166' : '#effaff';
-    ctx.lineWidth = 1.6 + ratio * 1.4;
+    ctx.lineWidth = 1.8 + ratio * 1.5;
+    if (ratio > 0.55) {
+      ctx.shadowColor = ratio > 0.78 ? 'rgba(255, 119, 92, 0.7)' : 'rgba(255, 209, 102, 0.65)';
+      ctx.shadowBlur = 7;
+    }
     const midX = (tipX + endX) * 0.5;
     const vib = ratio > 0.6 ? Math.sin(world.clock * 55) * ratio * 3.5 : 0;
-    const sag = (1 - ratio) * 24 + vib;
+    const sag = (1 - ratio) * 20 + vib;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
     ctx.quadraticCurveTo(midX, (tipY + endY) * 0.5 + sag, endX, endY);
     ctx.stroke();
+
+    // Waterline entry V-wake where taut line cuts surface
+    const waterY = getWaterlineBaseY(viewH);
+    const tCut = Math.max(0.05, Math.min(0.95, (waterY - tipY) / Math.max(1, endY - tipY)));
+    const cutX = tipX + (endX - tipX) * tCut;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(242, 253, 255, 0.82)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(cutX - 18, waterY + 5);
+    ctx.lineTo(cutX, waterY - 1);
+    ctx.lineTo(cutX + 16, waterY + 6);
+    ctx.stroke();
   } else {
-    ctx.strokeStyle = 'rgba(240, 251, 255, 0.8)';
+    ctx.strokeStyle = 'rgba(240, 251, 255, 0.82)';
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
@@ -312,16 +358,14 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
   }
   ctx.restore();
 
-  // Draw lure & surface bobber when in water / air
   if (phase === 'casting' || phase === 'sinking' || phase === 'nibble' || phase === 'strike' || phase === 'idle') {
     if (phase !== 'idle') {
       const weather = getWeatherById(state.weatherId);
       const surfaceY = sampleWaveY(endX, world.clock, weather, viewH);
       if (phase === 'sinking' || phase === 'nibble' || phase === 'strike') {
         drawSurfaceFloat(ctx, endX, surfaceY + (phase === 'nibble' ? 4 : phase === 'strike' ? 10 : 0));
-        // Vertical leader line from float down to lure
         ctx.save();
-        ctx.strokeStyle = 'rgba(235, 250, 255, 0.62)';
+        ctx.strokeStyle = 'rgba(235, 250, 255, 0.65)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(endX, surfaceY + 4);
@@ -329,22 +373,21 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
         ctx.stroke();
         ctx.restore();
       }
-      drawLure(ctx, endX, endY, stats.lure, world.clock);
-    } else {
-      drawLure(ctx, endX, endY, stats.lure, world.clock);
     }
+    drawLure(ctx, endX, endY, stats.lure, world.clock);
   }
 
-  // Draw hooked fighting fish + hydraulic surge thrash arcs + lure at lip
+  // Hero hooked fighting fish + hydraulic surge arcs + lure
   if (isFighting) {
     const fg = world.fight;
+    const heroScale = fg.species.trophy ? 1.72 : 1.28;
     if (fg.behavior === 'surging') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(220, 252, 255, 0.55)';
-      ctx.lineWidth = 2.0;
-      for (let a = 1; a <= 2; a++) {
+      ctx.strokeStyle = 'rgba(225, 253, 255, 0.68)';
+      ctx.lineWidth = 2.4;
+      for (let a = 1; a <= 3; a++) {
         ctx.beginPath();
-        ctx.arc(fg.fishX, fg.fishY, 44 + a * 12, -0.55, 0.55);
+        ctx.arc(fg.fishX, fg.fishY, 54 + a * 14, -0.58, 0.58);
         ctx.stroke();
       }
       ctx.restore();
@@ -352,7 +395,7 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
     drawArticulatedFish(ctx, fg.species, {
       x: fg.fishX,
       y: fg.fishY,
-      scale: fg.species.trophy ? 1.4 : 1.05,
+      scale: heroScale,
       angle: fg.fishAngle,
       flipY: Math.cos(fg.fishAngle) < 0,
       spinePhase: fg.fishSpinePhase,
@@ -367,11 +410,11 @@ function drawSurfaceFloat(ctx, x, y) {
   ctx.save();
   ctx.fillStyle = '#e65b3e';
   ctx.beginPath();
-  ctx.arc(x, y - 3, 5.5, Math.PI, 0);
+  ctx.arc(x, y - 3, 5.8, Math.PI, 0);
   ctx.fill();
   ctx.fillStyle = '#fff9ec';
   ctx.beginPath();
-  ctx.arc(x, y - 3, 5.5, 0, Math.PI);
+  ctx.arc(x, y - 3, 5.8, 0, Math.PI);
   ctx.fill();
   ctx.restore();
 }
@@ -382,20 +425,20 @@ function drawLure(ctx, x, y, lure, clock) {
   ctx.rotate(Math.sin(clock * 4) * 0.14);
   if (lure.id === 'glow-squid') {
     ctx.shadowColor = '#73e8f5';
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 11;
   }
   ctx.fillStyle = lure.color;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 7.5, 3.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 8, 4.1, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = lure.accent;
   ctx.beginPath();
-  ctx.arc(3, 0, 2.2, 0, Math.PI * 2);
+  ctx.arc(3.2, 0, 2.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#d4e2e8';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(-6, 3, 3.5, 0, Math.PI);
+  ctx.arc(-6, 3, 3.6, 0, Math.PI);
   ctx.stroke();
   ctx.restore();
 }
@@ -408,11 +451,11 @@ export function drawDiegeticIndicators(ctx, world, state, viewW, viewH) {
     const gaugeX = handle.x + 28;
     const gaugeY = handle.y - 54;
     ctx.save();
-    ctx.strokeStyle = 'rgba(12, 34, 52, 0.65)';
-    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(10, 27, 40, 0.72)';
+    ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(gaugeX, gaugeY, 34, -Math.PI * 0.78, -Math.PI * 0.12);
+    ctx.arc(gaugeX, gaugeY, 35, -Math.PI * 0.78, -Math.PI * 0.12);
     ctx.stroke();
 
     const grad = ctx.createLinearGradient(gaugeX - 34, gaugeY, gaugeX + 34, gaugeY);
@@ -420,38 +463,38 @@ export function drawDiegeticIndicators(ctx, world, state, viewW, viewH) {
     grad.addColorStop(0.65, '#ffd469');
     grad.addColorStop(1, '#ff7352');
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(gaugeX, gaugeY, 34, -Math.PI * 0.78, -Math.PI * 0.78 + Math.PI * 0.66 * world.charge);
+    ctx.arc(gaugeX, gaugeY, 35, -Math.PI * 0.78, -Math.PI * 0.78 + Math.PI * 0.66 * world.charge);
     ctx.stroke();
 
     ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = '#fff9ec';
     ctx.textAlign = 'center';
-    ctx.strokeStyle = 'rgba(10, 28, 42, 0.85)';
+    ctx.strokeStyle = 'rgba(10, 28, 42, 0.88)';
     ctx.lineWidth = 3;
     const pct = `${Math.round(world.charge * 100)}%`;
-    ctx.strokeText(pct, gaugeX, gaugeY - 40);
-    ctx.fillText(pct, gaugeX, gaugeY - 40);
+    ctx.strokeText(pct, gaugeX, gaugeY - 41);
+    ctx.fillText(pct, gaugeX, gaugeY - 41);
     ctx.restore();
   } else if (state.phase === 'strike') {
     const bx = world.bobber.x;
     const by = waterY - 12;
     const pulse = 1 + Math.sin(world.clock * 16) * 0.08;
     ctx.save();
-    ctx.translate(bx, by - 36);
+    ctx.translate(bx, by - 40);
     ctx.scale(pulse, pulse);
     const label = 'STRIKE! CLICK OR SPACE';
     ctx.font = '800 15px "Segoe UI", system-ui, sans-serif';
     const tw = ctx.measureText(label).width;
-    ctx.fillStyle = 'rgba(12, 31, 46, 0.86)';
-    roundRect(ctx, -tw * 0.5 - 14, -20, tw + 28, 30, 15);
+    ctx.fillStyle = 'rgba(10, 27, 40, 0.88)';
+    roundRect(ctx, -tw * 0.5 - 16, -21, tw + 32, 32, 16);
     ctx.fill();
-    ctx.strokeStyle = '#ffd15c';
-    ctx.lineWidth = 1.8;
-    roundRect(ctx, -tw * 0.5 - 14, -20, tw + 28, 30, 15);
+    ctx.strokeStyle = '#e8bc6c';
+    ctx.lineWidth = 2;
+    roundRect(ctx, -tw * 0.5 - 16, -21, tw + 32, 32, 16);
     ctx.stroke();
-    ctx.fillStyle = '#ffe17d';
+    ctx.fillStyle = '#ffe27d';
     ctx.textAlign = 'center';
     ctx.fillText(label, 0, 0);
     ctx.restore();
@@ -459,26 +502,31 @@ export function drawDiegeticIndicators(ctx, world, state, viewW, viewH) {
     const fg = world.fight;
     const ratio = Math.min(1, fg.tension / fg.maxTension);
     const staminaRatio = Math.max(0, Math.min(1, fg.stamina / fg.maxStamina));
-    const cardW = 290;
-    const cardH = 68;
+    const cardW = 312;
+    const cardH = 74;
     const cx = Math.round(viewW * 0.5 - cardW * 0.5);
-    const cy = waterY - 88;
+    const cy = waterY - 94;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(12, 31, 46, 0.82)';
-    roundRect(ctx, cx, cy, cardW, cardH, 12);
+    ctx.fillStyle = 'rgba(10, 27, 40, 0.86)';
+    roundRect(ctx, cx, cy, cardW, cardH, 13);
     ctx.fill();
     ctx.strokeStyle =
       fg.behavior === 'surging'
-        ? 'rgba(255, 134, 92, 0.9)'
+        ? 'rgba(255, 146, 98, 0.92)'
         : fg.behavior === 'breaching'
           ? 'rgba(255, 218, 102, 0.95)'
-          : 'rgba(120, 232, 212, 0.72)';
-    ctx.lineWidth = 1.6;
-    roundRect(ctx, cx, cy, cardW, cardH, 12);
+          : 'rgba(232, 188, 108, 0.72)';
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, cx, cy, cardW, cardH, 13);
     ctx.stroke();
 
-    // State cue line
+    // Inner brass accent hairline
+    ctx.strokeStyle = 'rgba(232, 188, 108, 0.25)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, cx + 3, cy + 3, cardW - 6, cardH - 6, 10);
+    ctx.stroke();
+
     ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
     const statusText =
@@ -489,40 +537,39 @@ export function drawDiegeticIndicators(ctx, world, state, viewW, viewH) {
           : 'GLIDING — HOLD CLICK/SPACE TO REEL';
     ctx.fillStyle =
       fg.behavior === 'surging'
-        ? '#ffb38a'
+        ? '#ffb68a'
         : fg.behavior === 'breaching'
           ? '#ffe27a'
           : '#8bf0d4';
-    ctx.fillText(statusText, cx + 12, cy + 20);
+    ctx.fillText(statusText, cx + 14, cy + 21);
 
-    // Line Tension Bar
     ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = '#d3e9f2';
-    ctx.fillText('LINE TENSION', cx + 12, cy + 38);
+    ctx.fillText('LINE TENSION', cx + 14, cy + 39);
     ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round(ratio * 100)}%`, cx + cardW - 12, cy + 38);
+    ctx.fillStyle = ratio > 0.78 ? '#ff9d82' : '#ffe399';
+    ctx.fillText(`${Math.round(ratio * 100)}%`, cx + cardW - 14, cy + 39);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    roundRect(ctx, cx + 12, cy + 43, cardW - 24, 7, 4);
+    roundRect(ctx, cx + 14, cy + 44, cardW - 28, 7, 4);
     ctx.fill();
 
-    const tGrad = ctx.createLinearGradient(cx + 12, 0, cx + cardW - 12, 0);
+    const tGrad = ctx.createLinearGradient(cx + 14, 0, cx + cardW - 14, 0);
     tGrad.addColorStop(0, '#5ce0b8');
     tGrad.addColorStop(0.65, '#ffd469');
     tGrad.addColorStop(1, '#ff6a4d');
     ctx.fillStyle = tGrad;
-    roundRect(ctx, cx + 12, cy + 43, Math.max(6, (cardW - 24) * ratio), 7, 4);
+    roundRect(ctx, cx + 14, cy + 44, Math.max(6, (cardW - 28) * ratio), 7, 4);
     ctx.fill();
 
-    // Fish Stamina Bar
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(211, 233, 242, 0.8)';
-    ctx.fillText(fg.species.name, cx + 12, cy + 61);
+    ctx.fillStyle = '#f5ecd9';
+    ctx.fillText(fg.species.name, cx + 14, cy + 64);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    roundRect(ctx, cx + 150, cy + 54, cardW - 162, 6, 3);
+    roundRect(ctx, cx + 162, cy + 57, cardW - 176, 6, 3);
     ctx.fill();
     ctx.fillStyle = '#73dcf5';
-    roundRect(ctx, cx + 150, cy + 54, Math.max(4, (cardW - 162) * staminaRatio), 6, 3);
+    roundRect(ctx, cx + 162, cy + 57, Math.max(4, (cardW - 176) * staminaRatio), 6, 3);
     ctx.fill();
     ctx.restore();
   }
