@@ -1,0 +1,10 @@
+{
+  "name": "sunbreak-fjord",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.ts",
+    "build": "node main.ts",
+    "typecheck": "npx tsc --noEmit"
+  }
+}

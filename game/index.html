@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sunbreak Fjord</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="fjord-canvas" aria-label="Sunbreak Fjord fishing canvas"></canvas>
+
+  <header id="top-hud" class="hud-bar" aria-label="Fishing day status">
+    <div class="hud-brand">
+      <h1 class="brand-title">Sunbreak Fjord</h1>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span id="hud-spot" class="hud-place">Birch Pier</span>
+      <span id="hud-time" class="hud-meta">Day 1 · Sunbreak · Clear Calm</span>
+    </div>
+
+    <div class="hud-metrics" role="group" aria-label="Catch and ledger totals">
+      <div class="metric">
+        <span class="metric-label">Casts</span>
+        <strong id="hud-casts" class="metric-val">0 / 12</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Caught</span>
+        <strong id="hud-caught" class="metric-val">0</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Weight</span>
+        <strong id="hud-weight" class="metric-val">0.0 kg</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Purse</span>
+        <strong id="hud-purse" class="metric-val">60g</strong>
+      </div>
+      <div class="metric metric-worth">
+        <span class="metric-label">Day Worth</span>
+        <strong id="hud-worth" class="metric-val">+0g</strong>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" id="btn-ledger" class="hud-btn hud-btn-primary">Ledger &amp; Shop <kbd>L</kbd></button>
+      <button type="button" id="btn-mute" class="hud-btn" aria-pressed="false" title="Toggle sound (M)">Sound</button>
+    </div>
+  </header>
+
+  <aside id="catch-card" class="specimen-card" hidden aria-live="polite">
+    <div class="specimen-head">
+      <canvas id="specimen-portrait" width="144" height="84" aria-hidden="true"></canvas>
+      <div class="specimen-info">
+        <span id="specimen-rarity" class="specimen-rarity">Common</span>
+        <h2 id="specimen-name" class="specimen-name">Speckled Birch Trout</h2>
+        <p id="specimen-place" class="specimen-place">Birch Pier · Sunbreak</p>
+      </div>
+    </div>
+    <dl class="specimen-stats">
+      <div><dt>Weight</dt><dd id="specimen-weight">2.8 kg</dd></div>
+      <div><dt>Length</dt><dd id="specimen-length">46 cm</dd></div>
+      <div><dt>Value</dt><dd id="specimen-value" class="specimen-gold">+52g</dd></div>
+    </dl>
+    <div class="specimen-foot">
+      <span id="specimen-note" class="specimen-note">Added to day ledger</span>
+      <button type="button" id="btn-dismiss-catch" class="hud-btn hud-btn-primary">Next Cast</button>
+    </div>
+  </aside>
+
+  <aside id="recent-ticker" class="recent-ticker" hidden aria-label="Recent catches">
+    <div class="ticker-head">
+      <span class="ticker-title">Day Creel</span>
+      <strong id="ticker-total" class="ticker-total">0 fish · +0g</strong>
+    </div>
+    <ul id="ticker-list" class="ticker-list"></ul>
+  </aside>
+
+  <footer id="dock-rail" class="dock-rail" aria-label="Lure selection and controls">
+    <div id="lure-pills" class="lure-pills" role="group" aria-label="Active lures"></div>
+    <div class="dock-meta">
+      <span id="hud-gear" class="dock-gear">Ashwood Pier Rod · Harbor Brass Reel</span>
+      <span id="hud-hint" class="dock-hint">Hold Click or Space to cast · Shift Drag · S Dip Breach</span>
+    </div>
+  </footer>
+
+  <dialog id="ledger-dialog" class="wharf-dialog" closedby="any" aria-labelledby="ledger-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <h1 id="ledger-dialog-title" class="dialog-title">Wharf Catch Ledger &amp; Outfitter</h1>
+          <p id="ledger-subtitle" class="dialog-subtitle">Day 1 Tally · Sell catches at the wharf stall or outfit your charter.</p>
+        </div>
+        <button type="button" id="btn-close-ledger" class="hud-btn">Close <kbd>Esc</kbd></button>
+      </div>
+
+      <div class="dialog-grid">
+        <section class="panel-col" aria-labelledby="col-ledger-heading">
+          <div class="col-head">
+            <h2 id="col-ledger-heading" class="col-title">Day Catch Ledger</h2>
+            <span id="ledger-almanac-count" class="col-meta">0 / 16 Species</span>
+          </div>
+
+          <div class="ledger-kpis">
+            <div class="kpi"><span class="kpi-k">Catches</span><strong id="lg-count" class="kpi-v">0</strong></div>
+            <div class="kpi"><span class="kpi-k">Weight</span><strong id="lg-weight" class="kpi-v">0.0 kg</strong></div>
+            <div class="kpi"><span class="kpi-k">Day Worth</span><strong id="lg-gross" class="kpi-v">+0g</strong></div>
+            <div class="kpi"><span class="kpi-k">Gear Spent</span><strong id="lg-spent" class="kpi-v">0g</strong></div>
+            <div class="kpi"><span class="kpi-k">Net Day</span><strong id="lg-net" class="kpi-v">0g</strong></div>
+          </div>
+
+          <div class="ledger-table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Species</th>
+                  <th>Spot</th>
+                  <th class="num">Weight</th>
+                  <th class="num">Len</th>
+                  <th class="num">Worth</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="col-foot">
+            <button type="button" id="btn-sell-haul" class="hud-btn hud-btn-gold">Sell Unsold Haul (+0g)</button>
+            <button type="button" id="btn-end-day" class="hud-btn">Close Day at Wharf</button>
+          </div>
+        </section>
+
+        <section class="panel-col" aria-labelledby="col-shop-heading">
+          <div class="col-head">
+            <h2 id="col-shop-heading" class="col-title">Tackle Outfitter &amp; Charters</h2>
+            <span id="shop-purse" class="col-meta">Purse: 60g</span>
+          </div>
+
+          <div class="shop-tabs" role="tablist" aria-label="Outfitter categories">
+            <button type="button" class="shop-tab is-active" data-tab="spots" role="tab" aria-selected="true">Waters</button>
+            <button type="button" class="shop-tab" data-tab="rods" role="tab" aria-selected="false">Rods</button>
+            <button type="button" class="shop-tab" data-tab="reels" role="tab" aria-selected="false">Reels</button>
+            <button type="button" class="shop-tab" data-tab="lures" role="tab" aria-selected="false">Lures</button>
+          </div>
+
+          <div id="shop-list" class="shop-list"></div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="summary-dialog" class="wharf-dialog summary-dialog" aria-labelledby="summary-title">
+    <div class="dialog-shell summary-shell">
+      <div class="dialog-header">
+        <div>
+          <h1 id="summary-title" class="dialog-title">Day 1 Wharf Tally</h1>
+          <p class="dialog-subtitle">Unsold catches are settled automatically at harbor closing.</p>
+        </div>
+      </div>
+
+      <div class="summary-kpis">
+        <div class="kpi"><span class="kpi-k">Total Fish</span><strong id="sum-count" class="kpi-v">0</strong></div>
+        <div class="kpi"><span class="kpi-k">Total Weight</span><strong id="sum-weight" class="kpi-v">0.0 kg</strong></div>
+        <div class="kpi"><span class="kpi-k">Day Worth</span><strong id="sum-gross" class="kpi-v">+0g</strong></div>
+        <div class="kpi"><span class="kpi-k">Gear Spent</span><strong id="sum-spent" class="kpi-v">0g</strong></div>
+        <div class="kpi"><span class="kpi-k">Net Profit</span><strong id="sum-net" class="kpi-v">+0g</strong></div>
+        <div class="kpi"><span class="kpi-k">Purse</span><strong id="sum-purse" class="kpi-v">60g</strong></div>
+      </div>
+
+      <div id="summary-trophy-box" class="summary-trophy" hidden>
+        <canvas id="summary-portrait" width="150" height="86" aria-hidden="true"></canvas>
+        <div>
+          <span class="specimen-rarity">Biggest Catch of the Day</span>
+          <h2 id="sum-best-name" class="specimen-name">—</h2>
+          <p id="sum-best-stats" class="specimen-place">—</p>
+        </div>
+      </div>
+
+      <div class="summary-almanac">
+        <span>Fjord Almanac Discovered</span>
+        <strong id="sum-almanac">0 / 16 Species</strong>
+      </div>
+
+      <div class="col-foot">
+        <button type="button" id="btn-next-day" class="hud-btn hud-btn-gold" autofocus>Sail Out — Next Day</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
