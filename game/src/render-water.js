@@ -40,6 +40,7 @@ export function renderWaterScene(ctx, skyBuf, world, state, viewW, viewH) {
   drawUnderwaterScenery(ctx, world, spot, pierX, waterY, viewW, viewH);
   drawDepthFoggedShoal(ctx, world, waterY, viewH);
   drawWaterMeniscusAndGlint(ctx, world, spot, timeObj, weather, viewW, viewH, waterY);
+  drawDepthRuler(ctx, world, state, spot, waterY, viewW, viewH);
   drawWeatherOverlay(ctx, world, weather, viewW, viewH);
 
   const grain = getGrainPattern(ctx);
@@ -84,9 +85,20 @@ export function renderParticlesAndCallouts(ctx, world) {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+    } else if (p.type === 'splash') {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = p.color;
+      const r = p.size * (1.25 - t * 0.35);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.arc(p.x - r * 0.65, p.y + r * 0.25, r * 0.68, 0, Math.PI * 2);
+      ctx.arc(p.x + r * 0.65, p.y + r * 0.25, r * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else {
       ctx.save();
-      ctx.globalAlpha = alpha * (p.type === 'wake' ? 0.62 : 0.92);
+      ctx.globalAlpha = alpha * (p.type === 'wake' ? 0.64 : 0.92);
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * (1 - t * 0.3), 0, Math.PI * 2);
@@ -270,17 +282,86 @@ function drawUnderwaterScenery(ctx, world, spot, pierX, waterY, viewW, viewH) {
     drawKelpStalk(ctx, world, kx, viewH - 26, kh, spot.foliageColor, i);
   }
 
-  // Submerged pier pilings with algae band
+  // Coral fans / sea anemones on reef boulders
+  const coralSpots = [0.31, 0.53, 0.73];
+  for (let i = 0; i < coralSpots.length; i++) {
+    const cx = viewW * coralSpots[i] + 18;
+    const cy = viewH - 34 + Math.sin(cx * 0.008 + 1.2) * 8;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(232, 134, 96, 0.62)' : 'rgba(104, 212, 184, 0.56)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (let b = -1; b <= 1; b++) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(cx + b * 8, cy - 12, cx + b * 14, cy - 20);
+      ctx.stroke();
+    }
+  }
+
+  // Submerged pier pilings with vertical depth fog
   const pilings = [pierX - 135, pierX - 75, pierX - 20];
   for (const px of pilings) {
     if (px < 10) continue;
-    ctx.fillStyle = '#213742';
+    const pGrad = ctx.createLinearGradient(px, waterY, px, viewH - 22);
+    pGrad.addColorStop(0, 'rgba(33, 55, 66, 0.95)');
+    pGrad.addColorStop(1, 'rgba(16, 44, 58, 0.32)');
+    ctx.fillStyle = pGrad;
     ctx.fillRect(px - 7, waterY, 14, viewH - waterY - 22);
-    ctx.fillStyle = 'rgba(130, 222, 224, 0.2)';
+    ctx.fillStyle = 'rgba(130, 222, 224, 0.18)';
     ctx.fillRect(px - 7, waterY, 4, viewH - waterY - 22);
     ctx.fillStyle = 'rgba(42, 94, 74, 0.78)';
     ctx.fillRect(px - 8, waterY + 4, 16, 16);
   }
+}
+
+function drawDepthRuler(ctx, world, state, spot, waterY, viewW, viewH) {
+  if (state.phase === 'caught' && state.lastCatch && !state.activePanel) return;
+  const rx = viewW - 14;
+  const topY = waterY + 18;
+  const botY = viewH - 104;
+  if (botY <= topY + 60) return;
+
+  let activeY = null;
+  if (state.phase === 'fighting' && world.fight) activeY = world.fight.fishY;
+  else if (state.phase === 'sinking' || state.phase === 'nibble' || state.phase === 'strike') activeY = world.bobber.y;
+  const clampedY = activeY !== null ? Math.max(topY, Math.min(botY, activeY)) : null;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(220, 246, 255, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rx, topY);
+  ctx.lineTo(rx, botY);
+  ctx.stroke();
+
+  ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(220, 246, 255, 0.56)';
+  for (let i = 0; i <= 3; i++) {
+    const t = i / 3;
+    const ty = topY + (botY - topY) * t;
+    const m = Math.round(t * spot.maxDepthM);
+    ctx.beginPath();
+    ctx.moveTo(rx - 5, ty);
+    ctx.lineTo(rx, ty);
+    ctx.stroke();
+    if (clampedY === null || Math.abs(ty - clampedY) > 15) {
+      ctx.fillText(`${m}m`, rx - 8, ty + 3);
+    }
+  }
+
+  if (clampedY !== null) {
+    const depthM = Math.max(1, Math.round(((clampedY - topY) / (botY - topY)) * spot.maxDepthM));
+    ctx.fillStyle = '#ffd978';
+    ctx.beginPath();
+    ctx.moveTo(rx - 7, clampedY);
+    ctx.lineTo(rx + 1, clampedY - 4);
+    ctx.lineTo(rx + 1, clampedY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillText(`${depthM}m`, rx - 10, clampedY + 3);
+  }
+  ctx.restore();
 }
 
 function drawSunkenLighthouseRuin(ctx, world, lx, ly) {

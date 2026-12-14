@@ -377,14 +377,49 @@ export function drawRodAndLine(ctx, world, state, viewW, viewH) {
     drawLure(ctx, endX, endY, stats.lure, world.clock);
   }
 
-  // Hero hooked fighting fish + hydraulic surge arcs + lure
+  // Readable strike predator lunging into the flashing lure during 'strike'
+  if (phase === 'strike' && world.bobber.hookedSpecies) {
+    const sp = world.bobber.hookedSpecies;
+    const prog = world.bobber.strikeProgress ?? 0.55;
+    const lungeX = endX + 44 + (1 - prog) * 34;
+    const lungeY = endY + 14 + (1 - prog) * 18;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 224, 125, 0.55)';
+    ctx.lineWidth = 1.8;
+    for (let r = 1; r <= 2; r++) {
+      ctx.beginPath();
+      ctx.arc(endX, endY, 14 + r * 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawArticulatedFish(ctx, sp, {
+      x: lungeX,
+      y: lungeY,
+      scale: sp.trophy ? 1.48 : 1.12,
+      angle: Math.PI + 0.24,
+      flipY: true,
+      spinePhase: world.clock * 14,
+      alpha: 0.96,
+      highlight: true,
+    });
+  }
+
+  // Hero hooked fighting fish + underwater shadow + hydraulic surge arcs + lure
   if (isFighting) {
     const fg = world.fight;
     const heroScale = fg.species.trophy ? 1.72 : 1.28;
+    // Soft underwater depth shadow beneath hero fish
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 22, 34, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(fg.fishX + 4, fg.fishY + 26, 48 * heroScale, 9 * heroScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     if (fg.behavior === 'surging') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(225, 253, 255, 0.68)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(225, 253, 255, 0.72)';
+      ctx.lineWidth = 2.6;
       for (let a = 1; a <= 3; a++) {
         ctx.beginPath();
         ctx.arc(fg.fishX, fg.fishY, 54 + a * 14, -0.58, 0.58);
@@ -499,78 +534,89 @@ export function drawDiegeticIndicators(ctx, world, state, viewW, viewH) {
     ctx.fillText(label, 0, 0);
     ctx.restore();
   } else if (state.phase === 'fighting' && world.fight) {
+    // Sleek diegetic curved maritime brass tension & stamina arc (keeps skyline open)
     const fg = world.fight;
     const ratio = Math.min(1, fg.tension / fg.maxTension);
     const staminaRatio = Math.max(0, Math.min(1, fg.stamina / fg.maxStamina));
-    const cardW = 312;
-    const cardH = 74;
-    const cx = Math.round(viewW * 0.5 - cardW * 0.5);
-    const cy = waterY - 94;
+    const cx = Math.round(viewW * 0.49);
+    const cy = waterY - 8;
+    const rOuter = 68;
+    const aStart = -Math.PI * 0.88;
+    const aEnd = -Math.PI * 0.12;
+    const aSpan = aEnd - aStart;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 27, 40, 0.86)';
-    roundRect(ctx, cx, cy, cardW, cardH, 13);
+    // Outer brass bezel arc
+    ctx.strokeStyle = 'rgba(10, 27, 40, 0.82)';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, aStart, aEnd);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(232, 188, 108, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter + 7, aStart, aEnd);
+    ctx.stroke();
+
+    // Tension fill arc
+    const tGrad = ctx.createLinearGradient(cx - rOuter, cy, cx + rOuter, cy);
+    tGrad.addColorStop(0, '#5ce0b8');
+    tGrad.addColorStop(0.62, '#ffd469');
+    tGrad.addColorStop(1, '#ff6a4d');
+    ctx.strokeStyle = tGrad;
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, aStart, aStart + aSpan * Math.max(0.04, ratio));
+    ctx.stroke();
+
+    // Inner fish stamina arc
+    ctx.strokeStyle = 'rgba(10, 27, 40, 0.72)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter - 13, aStart + 0.08, aEnd - 0.08);
+    ctx.stroke();
+    ctx.strokeStyle = '#73dcf5';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter - 13, aStart + 0.08, aStart + 0.08 + (aSpan - 0.16) * Math.max(0.03, staminaRatio));
+    ctx.stroke();
+
+    // Glowing needle dot on tension arc
+    const needleAngle = aStart + aSpan * ratio;
+    ctx.fillStyle = '#fff9ec';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(needleAngle) * rOuter, cy + Math.sin(needleAngle) * rOuter, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle =
-      fg.behavior === 'surging'
-        ? 'rgba(255, 146, 98, 0.92)'
-        : fg.behavior === 'breaching'
-          ? 'rgba(255, 218, 102, 0.95)'
-          : 'rgba(232, 188, 108, 0.72)';
-    ctx.lineWidth = 1.8;
-    roundRect(ctx, cx, cy, cardW, cardH, 13);
-    ctx.stroke();
 
-    // Inner brass accent hairline
-    ctx.strokeStyle = 'rgba(232, 188, 108, 0.25)';
-    ctx.lineWidth = 1;
-    roundRect(ctx, cx + 3, cy + 3, cardW - 6, cardH - 6, 10);
-    ctx.stroke();
+    // Crisp center readout & compact action cue pill
+    ctx.textAlign = 'center';
+    ctx.font = '800 15px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = ratio > 0.78 ? '#ff9d82' : '#ffe399';
+    ctx.strokeStyle = 'rgba(8, 22, 34, 0.88)';
+    ctx.lineWidth = 3.5;
+    const pctText = `${Math.round(ratio * 100)}%`;
+    ctx.strokeText(pctText, cx, cy - 22);
+    ctx.fillText(pctText, cx, cy - 22);
 
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'left';
     const statusText =
       fg.behavior === 'surging'
-        ? 'SURGING — EASE LINE / SHIFT DRAG'
+        ? `${fg.species.name} · SURGING (EASE / SHIFT)`
         : fg.behavior === 'breaching'
-          ? 'BREACHING — PRESS S TO DIP ROD!'
-          : 'GLIDING — HOLD CLICK/SPACE TO REEL';
-    ctx.fillStyle =
-      fg.behavior === 'surging'
-        ? '#ffb68a'
-        : fg.behavior === 'breaching'
-          ? '#ffe27a'
-          : '#8bf0d4';
-    ctx.fillText(statusText, cx + 14, cy + 21);
-
-    ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = '#d3e9f2';
-    ctx.fillText('LINE TENSION', cx + 14, cy + 39);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = ratio > 0.78 ? '#ff9d82' : '#ffe399';
-    ctx.fillText(`${Math.round(ratio * 100)}%`, cx + cardW - 14, cy + 39);
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    roundRect(ctx, cx + 14, cy + 44, cardW - 28, 7, 4);
+          ? `${fg.species.name} · BREACHING (PRESS S!)`
+          : `${fg.species.name} · GLIDING (REEL)`;
+    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+    const pw = ctx.measureText(statusText).width + 24;
+    ctx.fillStyle = 'rgba(10, 27, 40, 0.86)';
+    roundRect(ctx, cx - pw * 0.5, cy - rOuter - 32, pw, 22, 11);
     ctx.fill();
-
-    const tGrad = ctx.createLinearGradient(cx + 14, 0, cx + cardW - 14, 0);
-    tGrad.addColorStop(0, '#5ce0b8');
-    tGrad.addColorStop(0.65, '#ffd469');
-    tGrad.addColorStop(1, '#ff6a4d');
-    ctx.fillStyle = tGrad;
-    roundRect(ctx, cx + 14, cy + 44, Math.max(6, (cardW - 28) * ratio), 7, 4);
-    ctx.fill();
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#f5ecd9';
-    ctx.fillText(fg.species.name, cx + 14, cy + 64);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    roundRect(ctx, cx + 162, cy + 57, cardW - 176, 6, 3);
-    ctx.fill();
-    ctx.fillStyle = '#73dcf5';
-    roundRect(ctx, cx + 162, cy + 57, Math.max(4, (cardW - 176) * staminaRatio), 6, 3);
-    ctx.fill();
+    ctx.strokeStyle = fg.behavior === 'surging' ? '#ff9262' : fg.behavior === 'breaching' ? '#ffe27a' : 'rgba(232, 188, 108, 0.6)';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, cx - pw * 0.5, cy - rOuter - 32, pw, 22, 11);
+    ctx.stroke();
+    ctx.fillStyle = fg.behavior === 'surging' ? '#ffb68a' : fg.behavior === 'breaching' ? '#ffe27a' : '#8bf0d4';
+    ctx.fillText(statusText, cx, cy - rOuter - 17);
     ctx.restore();
   }
 }

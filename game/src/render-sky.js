@@ -407,10 +407,16 @@ function drawDockArchitecture(ctx, world, spot, timeObj, pierX, waterY) {
   ctx.ellipse(pierX - 50, deckY - 5, 9, 3.5, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Warm brass pier lantern with soft glow halo
+  // Warm brass pier lantern with soft glow halo + deck light pool
   const lx = pierX - 18;
   ctx.fillStyle = '#382f28';
   ctx.fillRect(lx - 2, deckY - 48, 4, 48);
+  const deckGlow = ctx.createRadialGradient(lx, deckY, 2, lx, deckY, 44);
+  deckGlow.addColorStop(0, 'rgba(255, 224, 128, 0.34)');
+  deckGlow.addColorStop(1, 'rgba(255, 200, 90, 0)');
+  ctx.fillStyle = deckGlow;
+  ctx.fillRect(lx - 44, deckY - 4, 88, 12);
+
   const lGlow = ctx.createRadialGradient(lx, deckY - 50, 2, lx, deckY - 50, 30);
   lGlow.addColorStop(0, 'rgba(255, 224, 130, 0.88)');
   lGlow.addColorStop(1, 'rgba(255, 200, 90, 0)');
@@ -422,6 +428,26 @@ function drawDockArchitecture(ctx, world, spot, timeObj, pierX, waterY) {
   ctx.beginPath();
   ctx.arc(lx, deckY - 50, 5.2, 0, Math.PI * 2);
   ctx.fill();
+
+  // Perched gull on outer pier piling post
+  if (pilings[0] > 24) {
+    const gx = pilings[0];
+    const gy = deckY - 14;
+    ctx.fillStyle = '#f4f0e8';
+    ctx.beginPath();
+    ctx.ellipse(gx, gy - 4, 7, 4.5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(gx + 5, gy - 9, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e59a38';
+    ctx.beginPath();
+    ctx.moveTo(gx + 8, gy - 9);
+    ctx.lineTo(gx + 12, gy - 8);
+    ctx.lineTo(gx + 8, gy - 7);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -440,7 +466,6 @@ function drawMooredSkiff(ctx, world, spot, pierX, waterY) {
   ctx.save();
   ctx.translate(bx, by);
   ctx.rotate(Math.sin(world.clock * 1.6) * 0.035);
-  // Clinker wooden hull
   ctx.fillStyle = '#8b5736';
   ctx.beginPath();
   ctx.moveTo(-34, -8);
@@ -450,12 +475,17 @@ function drawMooredSkiff(ctx, world, spot, pierX, waterY) {
   ctx.quadraticCurveTo(-32, 3, -34, -8);
   ctx.closePath();
   ctx.fill();
-  // Cream gunwale trim & thwart bench
+  // Wooden oar resting along gunwale
+  ctx.strokeStyle = '#c49663';
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.moveTo(-22, -11);
+  ctx.lineTo(24, -8);
+  ctx.stroke();
   ctx.fillStyle = '#efe5cf';
   ctx.fillRect(-34, -10, 70, 3);
   ctx.fillStyle = '#613a21';
   ctx.fillRect(-6, -7, 12, 3);
-  // Mooring rope to pier edge
   ctx.strokeStyle = 'rgba(218, 194, 150, 0.78)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();

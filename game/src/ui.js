@@ -1,9 +1,9 @@
 // DOM synchronization for top HUD, dock rail, specimen card, recent catch ticker, ledger & shop dialogs.
 
-import { SPOTS, getSpotById, getTimeForCast, getWeatherById } from './config.js';
+import { SPOTS, getSpotById, getTideForCast, getTimeForCast, getWeatherById } from './config.js';
 import { SPECIES, getSpeciesById } from './species.js';
 import { computeLedgerTotals, formatWeightKg } from './state.js';
-import { LURES, REELS, RODS, getLureById, getReelById, getRodById } from './tackle.js';
+import { LURES, REELS, RODS, getReelById, getRodById } from './tackle.js';
 import { renderSpeciesPortrait } from './render-fish.js';
 
 export function createUiController(handlers) {
@@ -40,6 +40,7 @@ export function createUiController(handlers) {
     lgGross: document.getElementById('lg-gross'),
     lgSpent: document.getElementById('lg-spent'),
     lgNet: document.getElementById('lg-net'),
+    harborOrders: document.getElementById('harbor-orders'),
     ledgerTbody: document.getElementById('ledger-tbody'),
     btnSellHaul: document.getElementById('btn-sell-haul'),
     btnEndDay: document.getElementById('btn-end-day'),
@@ -65,6 +66,22 @@ export function createUiController(handlers) {
   };
 
   let activeShopTab = 'spots';
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function makeThumb(sp, muted) {
+    const thumb = el('canvas', 'ledger-mini-canvas');
+    thumb.width = 88;
+    thumb.height = 48;
+    renderSpeciesPortrait(thumb, sp);
+    if (muted) thumb.style.filter = 'grayscale(1) contrast(0.75) opacity(0.5)';
+    return thumb;
+  }
 
   // Fallback for browsers lacking <dialog closedby="any">
   if (!('closedBy' in HTMLDialogElement.prototype) && els.ledgerDialog) {
@@ -109,12 +126,13 @@ export function createUiController(handlers) {
     const totals = computeLedgerTotals(state);
     const spot = getSpotById(state.spotId);
     const timeObj = getTimeForCast(state.castIndex);
+    const tideObj = getTideForCast(state.castIndex);
     const weather = getWeatherById(state.weatherId);
     const rod = getRodById(state.equippedRodId);
     const reel = getReelById(state.equippedReelId);
 
     els.hudSpot.textContent = spot.name;
-    els.hudTime.textContent = `Day ${state.day} · ${timeObj.name} · ${weather.name}`;
+    els.hudTime.textContent = `Day ${state.day} · ${timeObj.name} · ${tideObj.name} · ${weather.name}`;
     els.hudCasts.textContent = `${state.castIndex} / ${state.maxCasts}`;
     els.hudCaught.textContent = `${totals.catchCount}`;
     els.hudWeight.textContent = formatWeightKg(totals.totalWeightDeciKg);
@@ -200,7 +218,7 @@ export function createUiController(handlers) {
   }
 
   function renderLedgerContents(state, totals) {
-    els.ledgerSubtitle.textContent = `Day ${state.day} Tally · ${totals.catchCount} catches (${formatWeightKg(totals.totalWeightDeciKg)}) worth +${totals.dayGrossGold}g.`;
+    els.ledgerSubtitle.textContent = `Day ${state.day} Tally · ${totals.catchCount} catches (${formatWeightKg(totals.totalWeightDeciKg)}) + ${totals.completedOrdersCount} orders worth +${totals.dayGrossGold}g.`;
     els.ledgerAlmanac.textContent = `${totals.almanacCount} / ${SPECIES.length} Species`;
     els.lgCount.textContent = `${totals.catchCount}`;
     els.lgWeight.textContent = formatWeightKg(totals.totalWeightDeciKg);
@@ -209,50 +227,49 @@ export function createUiController(handlers) {
     els.lgNet.textContent = `${totals.dayNetGold >= 0 ? '+' : ''}${totals.dayNetGold.toLocaleString('en-US')}g`;
     els.shopPurse.textContent = `Purse: ${totals.purseGold.toLocaleString('en-US')}g`;
 
-    els.btnSellHaul.disabled = totals.unsoldCount === 0;
+    els.btnSellHaul.disabled = totals.pendingClaimGold === 0;
     els.btnSellHaul.textContent =
-      totals.unsoldCount > 0
-        ? `Sell Unsold Haul (${totals.unsoldCount} · +${totals.unsoldGold.toLocaleString('en-US')}g)`
-        : 'All Catches Sold';
+      totals.pendingClaimGold > 0
+        ? `Sell Haul & Claim (+${totals.pendingClaimGold.toLocaleString('en-US')}g)`
+        : 'All Catches & Orders Settled';
+
+    if (els.harborOrders) {
+      els.harborOrders.replaceChildren();
+      for (const ord of state.dayOrders || []) {
+        const chip = el('div', `order-chip${ord.completed ? ' is-done' : ''}`);
+        const top = el('div', 'order-chip-top');
+        const rewardTxt = ord.paid ? 'Paid' : ord.completed ? `✓ +${ord.bonusGold}g` : `+${ord.bonusGold}g`;
+        top.append(el('span', '', ord.title), el('span', '', rewardTxt));
+        const progText = ord.kind === 'weight'
+          ? `${formatWeightKg(Math.min(ord.progress, ord.target))} / ${formatWeightKg(ord.target)}`
+          : `${Math.min(ord.progress, ord.target)} / ${ord.target}`;
+        chip.append(top, el('div', 'order-chip-sub', `${ord.desc} (${progText})`));
+        els.harborOrders.appendChild(chip);
+      }
+    }
 
     els.ledgerTbody.replaceChildren();
     if (state.dayLog.length === 0) {
-      const tr = document.createElement('tr');
-      const td = document.createElement('td');
+      const tr = el('tr');
+      const td = el('td', '', 'No fish landed today yet. Cast out from the pier!');
       td.colSpan = 6;
-      td.textContent = 'No fish landed today yet. Cast out from the pier!';
       tr.appendChild(td);
       els.ledgerTbody.appendChild(tr);
     } else {
       for (const entry of [...state.dayLog].reverse()) {
-        const tr = document.createElement('tr');
-        const tdName = document.createElement('td');
-        const spCell = document.createElement('div');
-        spCell.className = 'ledger-species-cell';
-        const thumb = document.createElement('canvas');
-        thumb.className = 'ledger-mini-canvas';
-        thumb.width = 88;
-        thumb.height = 48;
-        renderSpeciesPortrait(thumb, getSpeciesById(entry.speciesId));
-        const spLabel = document.createElement('span');
-        spLabel.textContent = entry.trophy ? `${entry.name} ★` : entry.name;
-        spCell.append(thumb, spLabel);
+        const tr = el('tr');
+        const tdName = el('td');
+        const spCell = el('div', 'ledger-species-cell');
+        spCell.append(makeThumb(getSpeciesById(entry.speciesId)), el('span', '', entry.trophy ? `${entry.name} ★` : entry.name));
         tdName.appendChild(spCell);
-
-        const tdSpot = document.createElement('td');
-        tdSpot.textContent = entry.spotName;
-        const tdWeight = document.createElement('td');
-        tdWeight.className = 'num';
-        tdWeight.textContent = formatWeightKg(entry.weightDeciKg);
-        const tdLen = document.createElement('td');
-        tdLen.className = 'num';
-        tdLen.textContent = `${entry.lengthCm} cm`;
-        const tdWorth = document.createElement('td');
-        tdWorth.className = 'num';
-        tdWorth.textContent = `+${entry.valueGold}g`;
-        const tdStatus = document.createElement('td');
-        tdStatus.textContent = entry.sold ? 'Sold' : 'Creel';
-        tr.append(tdName, tdSpot, tdWeight, tdLen, tdWorth, tdStatus);
+        tr.append(
+          tdName,
+          el('td', '', entry.spotName),
+          el('td', 'num', formatWeightKg(entry.weightDeciKg)),
+          el('td', 'num', `${entry.lengthCm} cm`),
+          el('td', 'num', `+${entry.valueGold}g`),
+          el('td', '', entry.sold ? 'Sold' : 'Creel'),
+        );
         els.ledgerTbody.appendChild(tr);
       }
     }
@@ -262,6 +279,22 @@ export function createUiController(handlers) {
 
   function renderShopList(state) {
     els.shopList.replaceChildren();
+    if (activeShopTab === 'almanac') {
+      for (const sp of SPECIES) {
+        const rec = state.almanac[sp.id];
+        const wrap = el('div', `shop-item${rec ? ' is-active' : ''}`);
+        const cell = el('div', 'ledger-species-cell');
+        const info = el('div');
+        info.append(
+          el('p', 'shop-item-name', rec ? sp.name : `${sp.rarity} Species`),
+          el('p', 'shop-item-desc', rec ? `${sp.rarity} · Best ${formatWeightKg(rec.bestDeciKg)} · ${rec.bestLengthCm} cm (${rec.count} caught)` : `Found at ${getSpotById(sp.spotId).name}`),
+        );
+        cell.append(makeThumb(sp, !rec), info);
+        wrap.appendChild(cell);
+        els.shopList.appendChild(wrap);
+      }
+      return;
+    }
     if (activeShopTab === 'spots') {
       for (const spot of SPOTS) {
         const unlocked = state.unlockedSpots.includes(spot.id);

@@ -1,7 +1,6 @@
-// Deterministic PRNG, single-source-of-truth state, and ledger math helpers.
+// Deterministic PRNG, Harbor Market Orders, and single-source-of-truth ledger math.
 
-import { CASTS_PER_DAY, WEATHERS, getSpotById, getTimeForCast, getWeatherById } from './config.js';
-import { getSpeciesById } from './species.js';
+import { CASTS_PER_DAY, WEATHERS, getSpotById, getTideForCast, getTimeForCast, getWeatherById } from './config.js';
 import { LURES, REELS, RODS, getLureById, getReelById, getRodById } from './tackle.js';
 
 export function createRng(seed) {
@@ -13,6 +12,15 @@ export function createRng(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+export function generateDayOrders(day = 1) {
+  const mult = 1 + (day - 1) * 0.15;
+  return [
+    { id: 'ord-weight', title: 'Wharf Smokehouse', desc: 'Land 10.0 kg total catch', kind: 'weight', target: 100, progress: 0, bonusGold: Math.round(75 * mult), completed: false, paid: false },
+    { id: 'ord-species', title: 'Naturalist Guild', desc: 'Log 3 distinct species today', kind: 'species', target: 3, progress: 0, bonusGold: Math.round(85 * mult), completed: false, paid: false },
+    { id: 'ord-trophy', title: 'Harbor Charter', desc: 'Land 1 Trophy specimen', kind: 'trophy', target: 1, progress: 0, bonusGold: Math.round(120 * mult), completed: false, paid: false },
+  ];
 }
 
 export function createInitialState(seed = 42) {
@@ -37,14 +45,29 @@ export function createInitialState(seed = 42) {
     ownedLures: ['feather-jig'],
     unlockedSpots: ['birch-pier'],
     dayLog: [],
+    dayOrders: generateDayOrders(1),
     almanac: {},
     nextCatchUid: 1,
-    activePanel: null, // null | 'ledger' | 'shop' | 'summary'
+    activePanel: null,
     lastCatch: null,
-    statusBanner: null,
     muted: false,
-    phase: 'idle', // idle | charging | casting | sinking | nibble | strike | fighting | caught | escaped | summary
+    phase: 'idle',
   };
+}
+
+export function evaluateOrders(state) {
+  let weightSum = 0;
+  let trophyCount = 0;
+  const speciesSet = new Set();
+  for (const e of state.dayLog) {
+    weightSum += e.weightDeciKg;
+    speciesSet.add(e.speciesId);
+    if (e.trophy) trophyCount += 1;
+  }
+  for (const ord of state.dayOrders) {
+    ord.progress = ord.kind === 'weight' ? weightSum : ord.kind === 'species' ? speciesSet.size : trophyCount;
+    if (ord.progress >= ord.target) ord.completed = true;
+  }
 }
 
 export function computeLedgerTotals(state) {
@@ -68,17 +91,27 @@ export function computeLedgerTotals(state) {
       unsoldCount += 1;
       unsoldGold += entry.valueGold;
     }
-    if (
-      !biggestCatch ||
-      entry.weightDeciKg > biggestCatch.weightDeciKg ||
-      (entry.weightDeciKg === biggestCatch.weightDeciKg && entry.valueGold > biggestCatch.valueGold)
-    ) {
+    if (!biggestCatch || entry.weightDeciKg > biggestCatch.weightDeciKg || (entry.weightDeciKg === biggestCatch.weightDeciKg && entry.valueGold > biggestCatch.valueGold)) {
       biggestCatch = entry;
     }
   }
 
-  const dayGrossGold = unsoldGold + soldGold;
+  let unpaidOrdersGold = 0;
+  let paidOrdersGold = 0;
+  let completedOrdersCount = 0;
+  for (const ord of state.dayOrders || []) {
+    if (ord.completed) {
+      completedOrdersCount += 1;
+      if (ord.paid) paidOrdersGold += ord.bonusGold;
+      else unpaidOrdersGold += ord.bonusGold;
+    }
+  }
+
+  const dayCatchGold = unsoldGold + soldGold;
+  const orderBonusGold = unpaidOrdersGold + paidOrdersGold;
+  const dayGrossGold = dayCatchGold + orderBonusGold;
   const dayNetGold = dayGrossGold - state.daySpentGold;
+  const pendingClaimGold = unsoldGold + unpaidOrdersGold;
 
   return {
     catchCount: state.dayLog.length,
@@ -87,9 +120,15 @@ export function computeLedgerTotals(state) {
     unsoldGold,
     soldCount,
     soldGold,
+    dayCatchGold,
+    orderBonusGold,
+    unpaidOrdersGold,
+    paidOrdersGold,
+    completedOrdersCount,
     dayGrossGold,
     daySpentGold: state.daySpentGold,
     dayNetGold,
+    pendingClaimGold,
     purseGold: state.purseGold,
     trophyCount,
     uniqueSpeciesToday: distinctSpecies.size,
@@ -125,12 +164,7 @@ export function recordCatch(state, species, metrics, extra = {}) {
 
   const prev = state.almanac[species.id];
   if (!prev) {
-    state.almanac[species.id] = {
-      count: 1,
-      bestDeciKg: entry.weightDeciKg,
-      bestLengthCm: entry.lengthCm,
-      bestValueGold: entry.valueGold,
-    };
+    state.almanac[species.id] = { count: 1, bestDeciKg: entry.weightDeciKg, bestLengthCm: entry.lengthCm, bestValueGold: entry.valueGold };
   } else {
     prev.count += 1;
     if (entry.weightDeciKg > prev.bestDeciKg) prev.bestDeciKg = entry.weightDeciKg;
@@ -138,6 +172,7 @@ export function recordCatch(state, species, metrics, extra = {}) {
     if (entry.valueGold > prev.bestValueGold) prev.bestValueGold = entry.valueGold;
   }
 
+  evaluateOrders(state);
   return entry;
 }
 
@@ -151,11 +186,19 @@ export function sellUnsoldHaul(state) {
       count += 1;
     }
   }
-  if (count > 0) {
-    state.purseGold += payout;
-    state.lifetimeEarnedGold += payout;
+  let orderPayout = 0;
+  for (const ord of state.dayOrders || []) {
+    if (ord.completed && !ord.paid) {
+      ord.paid = true;
+      orderPayout += ord.bonusGold;
+    }
   }
-  return { count, payout };
+  const totalPayout = payout + orderPayout;
+  if (totalPayout > 0) {
+    state.purseGold += totalPayout;
+    state.lifetimeEarnedGold += totalPayout;
+  }
+  return { count, payout: totalPayout, fishPayout: payout, orderPayout };
 }
 
 export function buyTackleItem(state, category, itemId) {
@@ -163,13 +206,7 @@ export function buyTackleItem(state, category, itemId) {
   const item = list.find((it) => it.id === itemId);
   if (!item) return { ok: false, reason: 'missing' };
 
-  const owned =
-    category === 'rod'
-      ? state.ownedRods
-      : category === 'reel'
-        ? state.ownedReels
-        : state.ownedLures;
-
+  const owned = category === 'rod' ? state.ownedRods : category === 'reel' ? state.ownedReels : state.ownedLures;
   if (!owned.includes(item.id)) {
     if (state.purseGold < item.cost) return { ok: false, reason: 'funds' };
     state.purseGold -= item.cost;
@@ -177,7 +214,6 @@ export function buyTackleItem(state, category, itemId) {
     state.lifetimeSpentGold += item.cost;
     owned.push(item.id);
   }
-
   if (category === 'rod') state.equippedRodId = item.id;
   else if (category === 'reel') state.equippedReelId = item.id;
   else state.equippedLureId = item.id;
@@ -199,19 +235,17 @@ export function unlockOrTravelSpot(state, spotId) {
 }
 
 export function advanceCastTime(state) {
-  if (state.castIndex < state.maxCasts) {
-    state.castIndex += 1;
-  }
+  if (state.castIndex < state.maxCasts) state.castIndex += 1;
   return state.castIndex >= state.maxCasts;
 }
 
 export function startNextDay(state, rng) {
-  // Settle any unsold haul automatically at wharf closing before clearing the day ledger.
   sellUnsoldHaul(state);
   state.day += 1;
   state.castIndex = 0;
   state.daySpentGold = 0;
   state.dayLog = [];
+  state.dayOrders = generateDayOrders(state.day);
   state.lastCatch = null;
   state.activePanel = null;
   state.phase = 'idle';
@@ -223,11 +257,11 @@ export function getActiveGearLabels(state) {
   return {
     spot: getSpotById(state.spotId),
     time: getTimeForCast(state.castIndex),
+    tide: getTideForCast(state.castIndex),
     weather: getWeatherById(state.weatherId),
     rod: getRodById(state.equippedRodId),
     reel: getReelById(state.equippedReelId),
     lure: getLureById(state.equippedLureId),
     speciesCount: Object.keys(state.almanac).length,
-    sampleSpecies: getSpeciesById(state.dayLog[0]?.speciesId ?? 'silver-sprat'),
   };
 }
